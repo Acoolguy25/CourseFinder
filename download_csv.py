@@ -10,6 +10,7 @@ outputsPath = parentPath / 'Outputs'
 root_settings = util.get_settings("core")
 download_settings = root_settings['download']
 save_settings = root_settings["save"]
+adv_electives = []
 
 def import_url(url: str = download_settings["download_link"]) -> pd.DataFrame:
     # outputsPath / ''
@@ -27,13 +28,23 @@ def import_url(url: str = download_settings["download_link"]) -> pd.DataFrame:
     return df
 
 def save_csv(df: pd.DataFrame, output_name: str = util.format_with_date(download_settings["download_name"]), no_html: bool = False):
+    global adv_electives
     if save_settings["save_csv"]:
         file_path_csv = outputsPath / (output_name + '.csv')
         df.to_csv(file_path_csv)
+        print(f"Saved {output_name + '.csv'} ({len(df):,} Rows)")
     if save_settings["save_html"] and not no_html:
         file_path_html = outputsPath / (output_name + '.html')
-        # Convert to HTML table
-        html_output = df.to_html(index=False, border=0, classes="table table-striped")
+        if adv_electives:
+            # Convert to HTML table
+            df = df.map(
+                lambda x: (
+                    f'<span style="color:red;">{x}</span>'
+                    if isinstance(x, str) and any(x.startswith(prefix) for prefix in adv_electives)
+                    else x
+                )
+            )
+        html_output = df.to_html(index=False, border=0, classes="table table-striped", escape=False)
         html_output = html_output.replace("text-align: right;", "text-align: center;")
 
         # Save to HTML file
@@ -52,7 +63,7 @@ def save_csv(df: pd.DataFrame, output_name: str = util.format_with_date(download
             </body>
             </html>
             """.format(file_path_html.name, html_output))
-
+        print(f"Saved {file_path_html.name} ({len(df):,} Rows)")
 
 if __name__ == "__main__":
     import_url()

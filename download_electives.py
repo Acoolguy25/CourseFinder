@@ -3,6 +3,7 @@ import re
 import util
 import requests
 from pathlib import Path
+from collections import Counter
 
 parentPath = Path(__file__).parent
 outputsPath = parentPath / "Outputs"
@@ -26,15 +27,25 @@ def download_electives() -> list:
     if tech_table:
         # Extract text like "AE 452", "ECE 411", etc.
         for a in tech_table.find_all("a", href=True): # pyright: ignore[reportAttributeAccessIssue]
-            match = re.match(r"([A-Z]{2,4})\s+(\d{2,3})", a.get("title").replace("\xa0", " ")) # pyright: ignore[reportOptionalMemberAccess, reportAttributeAccessIssue]
+            match = re.match(r"([A-Z]{2,4})\s+(\d{2,3})", a.get("title").replace("\xa0", " "))
             if match:
                 course_codes.append(f"{match.group(1)} {match.group(2)}")
 
+    counter = Counter(course_codes)
+    course_codes = list(dict.fromkeys(course_codes))
+    advanced_codes = [item for item, c in counter.items() if c > 1]
+
     course_codes.sort()
+    advanced_codes.sort()
     if electives_settings["save_electives"]:
         with open(outputsPath / util.format_with_date(electives_settings["save_electives_name"] + ".txt"), "w") as f:
             f.write("\n".join(course_codes))
-    return course_codes
+
+    if electives_settings["save_advanced_electives"]:
+        with open(outputsPath / util.format_with_date(electives_settings["save_advanced_electives_name"] + ".txt"), "w") as f:
+            f.write("\n".join(advanced_codes))
+    return course_codes, advanced_codes
 
 if __name__ == "__main__":
-    download_electives()
+    codes1, codes2 = (download_electives())
+    print(f"Techs: {len(codes1)}, Advanced: {len(codes2)}")
